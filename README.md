@@ -12,6 +12,12 @@ Apprenticeship-gated item-crafting access and authority boundary contracts for P
 
 Factory helpers reject blank identifiers, unsupported enums, invalid timestamps, and malformed retry metadata at runtime before freezing public contract payloads.
 
+The next pre-1.0 minor release tightens runtime validation for
+`createItemCraftingAccessState` and `createItemCraftingHandoffContract`.
+Pass `apprenticeshipReady` as a boolean. Both `true` and `false` are preserved
+in the frozen result. Missing values, `null`, `undefined`, numbers and strings
+such as `"false"` throw an error. Hosts retain authority over readiness and access.
+
 Apache-2.0. ESM + CJS builds. TypeScript types included.
 
 ## Installation
