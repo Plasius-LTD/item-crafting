@@ -8,7 +8,7 @@ All notable changes to this project will be documented in this file.
   - (placeholder)
 
 - **Changed**
-  - (placeholder)
+  - The next pre-1.0 minor release requires a boolean `apprenticeshipReady` at runtime for access states and handoff contracts. Missing and non-boolean values now throw. TypeScript declarations and valid records are unchanged.
 
 - **Fixed**
   - (placeholder)

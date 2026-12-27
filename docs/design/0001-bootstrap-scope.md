@@ -13,6 +13,10 @@ Provide a package-standard bootstrap for item-crafting authority.
 - access-state helper
 - demo and test scaffolding
 
+Access states and handoff contracts carry the same required boolean
+`apprenticeshipReady`. A host may record `false` without losing the handoff.
+An absent or malformed field is a validation error.
+
 ## Exclusions
 
 - Player System orchestration

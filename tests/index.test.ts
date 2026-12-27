@@ -337,34 +337,59 @@ describe("@plasius/item-crafting", () => {
     ).toThrow("retryableFailureCodes must be an array of non-empty strings");
   });
 
-  it("creates item-crafting handoff contracts", () => {
-    const contract = createItemCraftingHandoffContract({
-      handoffId: "handoff-1",
-      apprenticeshipReady: true,
-      discipline: "alchemy",
-      workshopTier: "guild",
-      sourceHost: {
-        hostId: "training-authority",
-        runtime: "server",
-        transport: "http",
-        capabilityFlags: ["trace-linked"],
-      },
-      targetHost: {
-        hostId: "crafting-authority",
-        runtime: "worker",
-        transport: "queue",
-        capabilityFlags: ["replay-safe"],
-      },
-      retryPolicy: {
-        timeoutMs: 1250,
-        maxAttempts: 3,
-        retryableFailureCodes: ["CRAFTING_TIMEOUT"],
-        terminalFailureCodes: ["APPRENTICESHIP_MISSING"],
-      },
-    });
+  const access = { discipline: "alchemy", workshopTier: "guild" } as const;
+  const handoff = {
+    ...access,
+    handoffId: "handoff-1",
+    sourceHost: {
+      hostId: "training-authority",
+      runtime: "server",
+      transport: "http",
+      capabilityFlags: ["trace-linked"],
+    },
+    targetHost: {
+      hostId: "crafting-authority",
+      runtime: "worker",
+      transport: "queue",
+      capabilityFlags: ["replay-safe"],
+    },
+    retryPolicy: {
+      timeoutMs: 1250,
+      maxAttempts: 3,
+      retryableFailureCodes: ["CRAFTING_TIMEOUT"],
+      terminalFailureCodes: ["APPRENTICESHIP_MISSING"],
+    },
+  } as const;
 
+  it.each([true, false])("preserves apprenticeshipReady=%s in frozen records", (apprenticeshipReady) => {
+    const state = createItemCraftingAccessState({ ...access, apprenticeshipReady });
+    const contract = createItemCraftingHandoffContract({ ...handoff, apprenticeshipReady });
+
+    for (const record of [state, contract]) {
+      expect(record.apprenticeshipReady).toBe(apprenticeshipReady);
+      expect(Object.isFrozen(record)).toBe(true);
+    }
     expect(contract.targetHost.runtime).toBe("worker");
     expect(contract.retryPolicy.timeoutMs).toBe(1250);
+  });
+
+  it.each([
+    {},
+    { apprenticeshipReady: undefined },
+    { apprenticeshipReady: null },
+    { apprenticeshipReady: 0 },
+    { apprenticeshipReady: 1 },
+    { apprenticeshipReady: "false" },
+    { apprenticeshipReady: {} },
+    { apprenticeshipReady: [] },
+  ])("rejects invalid apprenticeship readiness %j", (fields) => {
+    const message = "apprenticeshipReady must be a boolean";
+    expect.soft(() =>
+      createItemCraftingAccessState({ ...access, ...fields } as never)
+    ).toThrow(message);
+    expect.soft(() =>
+      createItemCraftingHandoffContract({ ...handoff, ...fields } as never)
+    ).toThrow(message);
   });
 
   it("rejects invalid item-crafting handoff contracts", () => {

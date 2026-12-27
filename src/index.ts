@@ -161,6 +161,13 @@ function freezeReadonlyArray<T>(items: readonly T[]): readonly T[] {
   return Object.freeze([...items]);
 }
 
+function freezeCraftingRecord<T extends ItemCraftingAccessState>(record: T): Readonly<T> {
+  if (typeof record.apprenticeshipReady !== "boolean") {
+    throw new Error("apprenticeshipReady must be a boolean");
+  }
+  return Object.freeze(record);
+}
+
 export function createItemCraftingAccessState(
   input: ItemCraftingAccessState
 ): ItemCraftingAccessState {
@@ -172,7 +179,7 @@ export function createItemCraftingAccessState(
     throw new Error("workshopTier must be a supported workshop tier");
   }
 
-  return Object.freeze({ ...input });
+  return freezeCraftingRecord({ ...input });
 }
 
 function assertNonEmptyString(value: string, label: string): void {
@@ -345,7 +352,7 @@ export function createItemCraftingHandoffContract(
     throw new Error("workshopTier must be a supported workshop tier");
   }
 
-  return Object.freeze({
+  return freezeCraftingRecord({
     ...input,
     sourceHost: createPortableHandoffHost(input.sourceHost),
     targetHost: createPortableHandoffHost(input.targetHost),
