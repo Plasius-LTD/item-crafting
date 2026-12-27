@@ -8,6 +8,20 @@ All notable changes to this project will be documented in this file.
   - (placeholder)
 
 - **Changed**
+  - (placeholder)
+
+- **Fixed**
+  - (placeholder)
+
+- **Security**
+  - (placeholder)
+
+## [0.2.0] - 2026-12-27
+
+- **Added**
+  - (placeholder)
+
+- **Changed**
   - The next pre-1.0 minor release requires a boolean `apprenticeshipReady` at runtime for access states and handoff contracts. Missing and non-boolean values now throw. TypeScript declarations and valid records are unchanged.
 
 - **Fixed**
@@ -249,3 +263,4 @@ All notable changes to this project will be documented in this file.
 [0.1.14]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.1.14
 [0.1.15]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.1.15
 [0.1.16]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.1.16
+[0.2.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.2.0
