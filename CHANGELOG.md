@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Added**
+  - (placeholder)
+
+- **Changed**
+  - (placeholder)
+
+- **Fixed**
+  - (placeholder)
+
+- **Security**
+  - (placeholder)
+
+## [0.3.0] - 2026-12-30
+
+- **Added**
   - Resolve a bounded, revision-checked recipe against authoritative inventory with exact consumed and produced rows (#57).
 
 - **Changed**
@@ -264,3 +278,4 @@ All notable changes to this project will be documented in this file.
 [0.1.15]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.1.15
 [0.1.16]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.1.16
 [0.2.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.2.0
+[0.3.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.3.0
