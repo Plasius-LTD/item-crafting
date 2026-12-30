@@ -1,3 +1,7 @@
+import { isItemCraftingDiscipline, isWorkshopTier } from "./discipline.js";
+export { isItemCraftingDiscipline, isWorkshopTier };
+export * from "./recipes.js";
+
 export interface PackageDescriptor {
   readonly packageName: string;
   readonly featureFlagId: string;
@@ -146,16 +150,6 @@ export const defaultItemCraftingThroughputAssumptions: ItemCraftingThroughputAss
     maxWorkshopDispatchesPerMinute: 18_000,
     maxCraftingEventsPerMinute: 32_000,
   });
-
-export function isItemCraftingDiscipline(
-  value: string
-): value is ItemCraftingDiscipline {
-  return value === "smithing" || value === "alchemy" || value === "tailoring";
-}
-
-export function isWorkshopTier(value: string): value is WorkshopTier {
-  return value === "local" || value === "guild" || value === "academy";
-}
 
 function freezeReadonlyArray<T>(items: readonly T[]): readonly T[] {
   return Object.freeze([...items]);

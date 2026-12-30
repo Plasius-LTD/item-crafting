@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Added**
-  - (placeholder)
+  - Resolve a bounded, revision-checked recipe against authoritative inventory with exact consumed and produced rows (#57).
 
 - **Changed**
   - (placeholder)

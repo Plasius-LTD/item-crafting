@@ -139,3 +139,34 @@ npm 11.6.2 client. It is token-free and proceeds only while the prepared SHA
 is the exact `main` head after successful push-triggered CI. Do not dispatch CD
 until the npm trusted-publisher binding is verified.
 <!-- END PLASIUS RELEASE INTEGRITY -->
+
+### Resolve a workshop recipe
+
+The server supplies the item catalogue, recipes, current inventory and verified access. The request contains only the recipe ID and expected inventory revision. For example, a full one-slot inventory can fit its new tool because the two ore units are spent first.
+
+```ts
+import { resolveItemRecipe } from "@plasius/item-crafting";
+
+const result = resolveItemRecipe(
+  [
+    { kind: "ore", units: 1, stackLimit: 2 },
+    { kind: "tool", units: 1, stackLimit: 1 },
+  ],
+  [{
+    id: "forge", discipline: "smithing", minimumTier: "guild",
+    ingredients: [{ kind: "ore", quantity: 2 }],
+    outputs: [{ kind: "tool", quantity: 1 }],
+  }],
+  { apprenticeshipReady: true, discipline: "smithing", workshopTier: "guild" },
+  { owner: "example", revision: 7, capacity: 1, stock: [{ kind: "ore", quantity: 2 }] },
+  { recipeId: "forge", expectedRevision: 7 },
+);
+if (result.ok) {
+  // Commit result.inventory only if this owner still has revision 7.
+  // Publish result.consumed and result.produced only after that commit.
+}
+```
+
+Use plain data with exact fields. Up to 256 recipes can be supplied. Each side needs one to 256 distinct known kinds with positive quantities up to one million per kind. The same uniqueness and quantity rules apply to stock, which may be empty. Owner and recipe IDs use the inventory token format. Invalid data throws before any change. The entire supplied catalogue is validated on each call. Keep it scoped to the workshop. Work scales with rows and catalogue size, never quantity.
+
+Expected failures return only `ok: false` and a reason of `unknown`, `stale`, `exhausted`, `access`, `ingredients`, `overflow` or `capacity`. Tiers ascend from local to guild to academy. Outputs cannot fund inputs and the final inventory must fit. Successful snapshots and deltas are frozen. The caller owns authentication, eligibility, revision checks at durable commit and retry receipts. A repeated request against the old snapshot would compute the same result again. Never use the returned owner ID as proof of authority.
