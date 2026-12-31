@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Added**
-  - (placeholder)
+  - Add scoped material shaping and combination previews for a reviewed blueprint order.
 
 - **Changed**
   - (placeholder)

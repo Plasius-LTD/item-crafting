@@ -1,3 +1,4 @@
+import { rank } from "./discipline.js";
 import {
   INVENTORY_LIMITS,
   measureInventory,
@@ -73,7 +74,6 @@ function token(value: string) {
   );
 }
 
-const rank: Record<WorkshopTier, number> = { local: 0, guild: 1, academy: 2 };
 function rows(
   items: readonly ItemDefinition[],
   input: readonly StockRow[],

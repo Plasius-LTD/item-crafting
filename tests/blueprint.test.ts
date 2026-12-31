@@ -1,6 +1,7 @@
 import { it, expect } from "vitest";
 import {
   describeBlueprintEdit,
+  createCrafterSession,
   proposeBlueprint,
   editBlueprint,
   inspectBlueprint,
@@ -251,4 +252,112 @@ it("permits only authored description edits and no financial commands", () => {
       "add a cushion",
     ),
   ).toBeNull();
+});
+
+it("loads only available components and confirms one reviewed combination in the originating scope", () => {
+  const session = createCrafterSession(pattern, items);
+  const now = { focus: 1, stock, access };
+  const send = (words: string) => session.command(now, session.epoch(), words);
+  expect(send("load oak").status).toBe("inactive");
+  expect(send("don't enter crafter").status).toBe("unknown");
+  expect(send("enter crafter").status).toBe("shaping");
+  expect(send("load seat").plan?.parts).toHaveLength(1);
+  expect(send("review").status).toBe("mode");
+  expect(send("combination mode").status).toBe("combining");
+  expect(send("review").status).toBe("incomplete");
+  expect(send("load oak").plan?.parts).toHaveLength(5);
+  expect(send("load leather").plan?.parts).toHaveLength(6);
+  expect(send("load gold").status).toBe("unknown");
+  expect(send("review").status).toBe("reviewed");
+  const old = session.epoch();
+  expect(send("material mode").status).toBe("shaping");
+  expect(session.command(now, old, "confirm").status).toBe("stale");
+  expect(send("combination mode").status).toBe("combining");
+  expect(send("confirm").status).toBe("unreviewed");
+  expect(send("review").status).toBe("reviewed");
+  const accepted = send("confirm");
+  expect(accepted.status).toBe("proposed");
+  expect(accepted.order?.expectedRevision).toBe(7);
+  expect(send("confirm").status).toBe("inactive");
+  expect(stock.stock[0]?.quantity).toBe(60);
+});
+
+it("rejects shortage, changed focus, owner, access or inventory without carrying over a review", () => {
+  const now = { focus: 1, stock, access };
+  for (const next of [
+    { ...now, focus: 2 },
+    { ...now, stock: { ...stock, owner: "other" } },
+    { ...now, stock: { ...stock, revision: 8 } },
+    { ...now, access: { ...access, apprenticeshipReady: false } },
+  ]) {
+    const s = createCrafterSession(pattern, items);
+    for (const t of ["enter crafter", "load oak", "combination mode", "review"])
+      s.command(now, s.epoch(), t);
+    expect(s.command(next, s.epoch(), "confirm").order).toBeUndefined();
+    expect(s.command(now, s.epoch(), "confirm").order).toBeUndefined();
+  }
+  const s = createCrafterSession(pattern, items);
+  s.command(now, 0, "enter crafter");
+  expect(
+    s.command({ ...now, stock: { ...stock, stock: [] } }, s.epoch(), "load oak")
+      .status,
+  ).toBe("ingredients");
+  expect(s.command(now, s.epoch(), "cancel").plan).toBeUndefined();
+});
+it("keeps the loaded plan after failed shape edits, rechecks resources and refuses incompatible access", () => {
+  const s = createCrafterSession(pattern, items);
+  const now = { focus: 1, stock, access };
+  const act = (input: Parameters<typeof s.command>[2]) =>
+    s.command(now, s.epoch(), input);
+  act("enter crafter");
+  act("load oak");
+  expect(act({ type: "move", id: "leg0", origin: [21, 0, 20] }).status).toBe(
+    "invalid",
+  );
+  expect(
+    act({ type: "move", id: "leg0", origin: [40, 0, 20] }).plan?.parts[1]
+      ?.origin,
+  ).toEqual([40, 0, 20]);
+  act("combination mode");
+  expect(act("review").status).toBe("reviewed");
+  expect(
+    s.command({ ...now, stock: { ...stock, stock: [] } }, s.epoch(), "confirm")
+      .status,
+  ).toBe("ingredients");
+  expect(
+    s.command({ ...now, stock: { ...stock, capacity: 0 } }, s.epoch(), "review")
+      .order,
+  ).toBeUndefined();
+  expect(
+    createCrafterSession({ ...pattern, minimumTier: "guild" }, items).command(
+      now,
+      0,
+      "enter crafter",
+    ).status,
+  ).toBe("invalid");
+});
+
+it("preserves authored case and refuses ambiguous component commands", () => {
+  const mixed = {
+    ...pattern,
+    materials: [{ ...pattern.materials[0]!, kind: "Oak" }],
+    parts: pattern.parts
+      .slice(0, 2)
+      .map((p, i) => ({ ...p, id: i ? "Leg" : "Seat", kind: "Oak" })),
+  };
+  const now = {
+    focus: 1,
+    access,
+    stock: { ...stock, stock: [{ kind: "Oak", quantity: 60 }] },
+  };
+  const s = createCrafterSession(mixed, items);
+  s.command(now, 0, "enter crafter");
+  expect(s.command(now, 1, "load Seat").plan?.parts[0]?.id).toBe("Seat");
+  expect(s.command(now, 2, "load Oak").plan?.parts).toHaveLength(2);
+  const ambiguous = createCrafterSession(
+    { ...mixed, parts: [mixed.parts[0]!, { ...mixed.parts[1]!, id: "seat" }] },
+    items,
+  );
+  ambiguous.command(now, 0, "enter crafter");
+  expect(ambiguous.command(now, 1, "load seat").status).toBe("unknown");
 });
