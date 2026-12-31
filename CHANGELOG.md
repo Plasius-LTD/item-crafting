@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Added**
+  - (placeholder)
+
+- **Changed**
+  - (placeholder)
+
+- **Fixed**
+  - (placeholder)
+
+- **Security**
+  - (placeholder)
+
+## [0.5.0] - 2026-12-31
+
+- **Added**
   - Add scoped material shaping and combination previews for a reviewed blueprint order.
 
 - **Changed**
@@ -294,3 +308,4 @@ All notable changes to this project will be documented in this file.
 [0.2.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.2.0
 [0.3.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.3.0
 [0.4.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.4.0
+[0.5.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.5.0
