@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Added**
+  - (placeholder)
+
+- **Changed**
+  - (placeholder)
+
+- **Fixed**
+  - (placeholder)
+
+- **Security**
+  - (placeholder)
+
+## [0.4.0] - 2026-12-31
+
+- **Added**
   - Editable material voxel blueprints with explicit review, carpentry and revision-fenced inventory settlement (#60).
 
 - **Changed**
@@ -279,3 +293,4 @@ All notable changes to this project will be documented in this file.
 [0.1.16]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.1.16
 [0.2.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.2.0
 [0.3.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.3.0
+[0.4.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.4.0
