@@ -1,9 +1,14 @@
 import type { ItemCraftingDiscipline, WorkshopTier } from "./index.js";
 
 export function isItemCraftingDiscipline(
-  value: string
+  value: string,
 ): value is ItemCraftingDiscipline {
-  return value === "smithing" || value === "alchemy" || value === "tailoring";
+  return (
+    value === "carpentry" ||
+    value === "smithing" ||
+    value === "alchemy" ||
+    value === "tailoring"
+  );
 }
 
 export function isWorkshopTier(value: string): value is WorkshopTier {

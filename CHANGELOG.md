@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Added**
-  - (placeholder)
+  - Editable material voxel blueprints with explicit review, carpentry and revision-fenced inventory settlement (#60).
 
 - **Changed**
   - (placeholder)
