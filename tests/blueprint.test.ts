@@ -336,3 +336,28 @@ it("keeps the loaded plan after failed shape edits, rechecks resources and refus
     ).status,
   ).toBe("invalid");
 });
+
+it("preserves authored case and refuses ambiguous component commands", () => {
+  const mixed = {
+    ...pattern,
+    materials: [{ ...pattern.materials[0]!, kind: "Oak" }],
+    parts: pattern.parts
+      .slice(0, 2)
+      .map((p, i) => ({ ...p, id: i ? "Leg" : "Seat", kind: "Oak" })),
+  };
+  const now = {
+    focus: 1,
+    access,
+    stock: { ...stock, stock: [{ kind: "Oak", quantity: 60 }] },
+  };
+  const s = createCrafterSession(mixed, items);
+  s.command(now, 0, "enter crafter");
+  expect(s.command(now, 1, "load Seat").plan?.parts[0]?.id).toBe("Seat");
+  expect(s.command(now, 2, "load Oak").plan?.parts).toHaveLength(2);
+  const ambiguous = createCrafterSession(
+    { ...mixed, parts: [mixed.parts[0]!, { ...mixed.parts[1]!, id: "seat" }] },
+    items,
+  );
+  ambiguous.command(now, 0, "enter crafter");
+  expect(ambiguous.command(now, 1, "load seat").status).toBe("unknown");
+});

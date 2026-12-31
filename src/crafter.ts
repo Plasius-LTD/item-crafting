@@ -142,10 +142,20 @@ export function createCrafterSession(
       if (typeof input !== "string") {
         next = editBlueprint(pattern, next, input);
       } else {
-        const matches = pattern.parts.filter(
-          (p) => text === "load " + p.id || text === "load " + p.kind,
+        const byPart = pattern.parts.filter(
+          (p) => text === "load " + p.id.toLowerCase(),
         );
-        if (!matches.length) return { status: "unknown" };
+        const byMaterial = pattern.parts.filter(
+          (p) => text === "load " + p.kind.toLowerCase(),
+        );
+        const matches = byPart.length ? byPart : byMaterial;
+        if (
+          !matches.length ||
+          byPart.length > 1 ||
+          (byPart.length && byMaterial.length) ||
+          new Set(byMaterial.map((p) => p.kind)).size > 1
+        )
+          return { status: "unknown" };
         for (const p of matches)
           if (!next.some((row) => row.id === p.id))
             next = editBlueprint(pattern, next, { type: "add", id: p.id });
