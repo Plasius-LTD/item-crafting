@@ -170,3 +170,23 @@ if (result.ok) {
 Use plain data with exact fields. Up to 256 recipes can be supplied. Each side needs one to 256 distinct known kinds with positive quantities up to one million per kind. The same uniqueness and quantity rules apply to stock, which may be empty. Owner and recipe IDs use the inventory token format. Invalid data throws before any change. The entire supplied catalogue is validated on each call. Keep it scoped to the workshop. Work scales with rows and catalogue size, never quantity.
 
 Expected failures return only `ok: false` and a reason of `unknown`, `stale`, `exhausted`, `access`, `ingredients`, `overflow` or `capacity`. Tiers ascend from local to guild to academy. Outputs cannot fund inputs and the final inventory must fit. Successful snapshots and deltas are frozen. The caller owns authentication, eligibility, revision checks at durable commit and retry receipts. A repeated request against the old snapshot would compute the same result again. Never use the returned owner ID as proof of authority.
+
+## Editable voxel blueprints
+
+Use an immutable, versioned, host-authored `BlueprintPattern`. An affirmative
+description such as “make me a wooden stool” selects an authored noun phrase
+with `proposeBlueprint`. A mismatch or ambiguity returns null. The host may
+supply checked transcript text. No model, recording or permission is needed.
+Use `describeBlueprintEdit` for exact authored edit phrases or `editBlueprint`
+for add, remove, move and resize. Work only on the returned draft.
+
+`inspectBlueprint` returns explicit cubic material cells in millimetres,
+component IDs, ingredient stack quantities, assembly completeness and the
+review string. Removing required parts is allowed in a draft. An incomplete
+assembly cannot settle. Only after explicit confirmation call
+`commitBlueprint(pattern, parts, items, access, current, {expectedRevision, review})`
+with freshly read host stock. Persist its object and inventory together with
+an owner-scoped compare-and-set. On a lost response read that receipt before
+retrying. The review string detects changed plans and is not authorization.
+Keep the old pattern version available when restoring a manufactured item.
+See [ADR 0004](docs/adrs/adr-0004-voxel-blueprints.md).

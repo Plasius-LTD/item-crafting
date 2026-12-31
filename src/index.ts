@@ -1,6 +1,7 @@
 import { isItemCraftingDiscipline, isWorkshopTier } from "./discipline.js";
 export { isItemCraftingDiscipline, isWorkshopTier };
 export * from "./recipes.js";
+export * from "./blueprint.js";
 
 export interface PackageDescriptor {
   readonly packageName: string;
@@ -16,7 +17,7 @@ export interface RolloutDescriptor {
   readonly summary: string;
 }
 
-export type ItemCraftingDiscipline = "smithing" | "alchemy" | "tailoring";
+export type ItemCraftingDiscipline = "smithing" | "alchemy" | "tailoring" | "carpentry";
 
 export type WorkshopTier = "local" | "guild" | "academy";
 export type ItemCraftingFieldSensitivity = "pseudonymous" | "internal";
