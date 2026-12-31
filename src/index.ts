@@ -354,3 +354,4 @@ export function createItemCraftingHandoffContract(
     retryPolicy: createHandoffRetryPolicy(input.retryPolicy),
   });
 }
+export { createCrafterSession } from "./crafter.js";

@@ -18,3 +18,12 @@ confirmation recomputes the complete plan against trusted definitions,
 compares the reviewed geometry and costs and delegates all stock settlement
 to ADR 0003. Persistence, operation receipts, input consent, world placement,
 and checking eligibility at commit remain the host's responsibility.
+
+## Focused crafting mode
+
+Keep draft geometry and its single-turn review local to the session.
+Capture the input epoch before listening. Bind the draft to the owner,
+stock revision, focus generation and tier. Changing modes or editing
+invalidates review. A late command cannot confirm another draft. Inputs
+carry no additional capabilities. Confirm returns only a proposed order.
+The host retains persistence and access checks described above.

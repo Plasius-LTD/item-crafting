@@ -190,3 +190,18 @@ an owner-scoped compare-and-set. On a lost response read that receipt before
 retrying. The review string detects changed plans and is not authorization.
 Keep the old pattern version available when restoring a manufactured item.
 See [ADR 0004](docs/adrs/adr-0004-voxel-blueprints.md).
+
+### Transient work area
+
+Create one `createCrafterSession(pattern, items)` per trusted workshop focus.
+Capture `session.epoch()` **before** each gesture or local command. Call
+`session.command({ stock, access, focus }, capturedEpoch, input)` with fresh
+host data. The bounded vocabulary includes “enter crafter”, “material mode”,
+“load <kind>”, “load <part id>”, “combination mode”, “review”, “confirm” and
+“cancel”. A gesture can supply a BlueprintEdit directly. Display the returned
+plan using its millimetre cells. Discard the session on exit, blur or logout.
+
+Only a reviewed connected assembly of at least two components can propose
+an order. This never writes inventory. Reauthorize the subject and use
+`commitBlueprint` with fresh stock and the returned parts and order before
+the host atomically saves the receipt, object and replacement inventory.
