@@ -1,4 +1,4 @@
-import { inspectBlueprint, type BlueprintPart, type BlueprintPattern, type BlueprintQuarterTurn } from "./blueprint.js";
+import { inspectBlueprint, type BlueprintPart, type BlueprintPattern, type BlueprintQuarterTurn, type BlueprintVoxelQueryOccupancy } from "./blueprint.js";
 
 type XYZ = readonly [number, number, number];
 /** Column-major affine unit-box transform in metres. */
@@ -18,19 +18,24 @@ export interface BlueprintPlacement {
   readonly yawQuarterTurns?: 0 | 1 | 2 | 3;
   /** First reserved nonzero uint32 instance ID, one per authored part. */
   readonly firstInstanceId: number;
+  /** Required for shaped drafts: consumer will use exact voxel query occupancy. */
+  readonly cutoutQueries?: true;
 }
 
 export interface BlueprintProjectedSolid {
   readonly partId: string;
   readonly kind: string;
   readonly instanceId: number;
+  /** When present, this maps the occupancy grid's normalized local envelope,
+   * not a filled collision box. Use the actual occupied cells for query geometry. */
   readonly world: BlueprintWorldMatrix;
+  readonly queryOccupancy?: BlueprintVoxelQueryOccupancy;
 }
 
 export interface BlueprintProjectedCell {
   readonly partId: string;
   readonly kind: string;
-  /** ID of the exact cuboid query solid containing this cell. */
+  /** Stable ID of the exact component query geometry containing this cell. */
   readonly partInstanceId: number;
   readonly sizeMm: number;
   readonly world: BlueprintWorldMatrix;
@@ -54,12 +59,13 @@ const validVector = (value: XYZ, limit: number): boolean =>
 function validPlacement(placement: BlueprintPlacement, partCount: number): boolean {
   return !!placement && typeof placement === "object" &&
     Object.keys(placement).every(key =>
-      ["anchorM", "pivotMm", "yawQuarterTurns", "firstInstanceId"].includes(key),
+      ["anchorM", "pivotMm", "yawQuarterTurns", "firstInstanceId", "cutoutQueries"].includes(key),
     ) &&
     validVector(placement.anchorM, 1_000_000) &&
     validVector(placement.pivotMm, 4096) &&
     (placement.yawQuarterTurns === undefined ||
       [0, 1, 2, 3].includes(placement.yawQuarterTurns)) &&
+    (placement.cutoutQueries===undefined||placement.cutoutQueries===true) &&
     Number.isSafeInteger(placement.firstInstanceId) &&
     placement.firstInstanceId >= 1 &&
     placement.firstInstanceId + partCount - 1 <= 0xffffffff;
@@ -83,6 +89,9 @@ export function projectBlueprintGeometry(
   const plan = inspectBlueprint(pattern, draft);
   if (!validPlacement(placement, pattern.parts.length)) {
     throw new TypeError("Invalid blueprint placement");
+  }
+  if(plan.cutoutOccupancies && placement.cutoutQueries!==true) {
+    throw new TypeError("Cutout projection requires exact voxel query occupancy");
   }
   const placementTurn = placement.yawQuarterTurns ?? 0;
   const [cos, sin] = rotations[placementTurn];
@@ -110,13 +119,16 @@ export function projectBlueprintGeometry(
   const authored = new Map(pattern.parts.map((part, index) => [
     part.id, { kind: part.kind, instanceId: placement.firstInstanceId + index },
   ] as const));
+  const occupancyByPart=new Map(plan.cutoutOccupancies?.map(o=>[o.partId,o] as const)??[]);
   const solids: BlueprintProjectedSolid[] = plan.parts.map(part => {
     const source = authored.get(part.id)!; // Proven by inspectBlueprint.
+    const queryOccupancy=occupancyByPart.get(part.id);
     return Object.freeze({
       partId: part.id,
       kind: source.kind,
       instanceId: source.instanceId,
       world: world(part.origin, part.size, part.yawQuarterTurns),
+      ...(queryOccupancy?{queryOccupancy}:{}),
     });
   });
   const orientations = new Map(plan.parts.map(part => [part.id, part.yawQuarterTurns] as const));
@@ -132,7 +144,9 @@ export function projectBlueprintGeometry(
   if (solids.length !== 0) {
     let lowX = Infinity, lowY = Infinity, lowZ = Infinity;
     let highX = -Infinity, highY = -Infinity, highZ = -Infinity;
-    for (const { world: m } of solids) {
+    const boundsGeometry=plan.cutoutOccupancies?
+      [...solids.filter(s=>!s.queryOccupancy),...cells.filter(c=>occupancyByPart.has(c.partId))]:solids;
+    for (const { world: m } of boundsGeometry) {
       // An affine unit-box AABB is translation plus signed axis extrema.
       lowX = Math.min(lowX, m[12] + Math.min(0, m[0]) + Math.min(0, m[8]));
       highX = Math.max(highX, m[12] + Math.max(0, m[0]) + Math.max(0, m[8]));

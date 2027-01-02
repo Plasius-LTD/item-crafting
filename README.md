@@ -178,7 +178,7 @@ description such as “make me a wooden stool” selects an authored noun phrase
 with `proposeBlueprint`. A mismatch or ambiguity returns null. The host may
 supply checked transcript text. No model, recording or permission is needed.
 Use `describeBlueprintEdit` for exact authored edit phrases or `editBlueprint`
-for add, remove, move, resize and author-opted component rotation. Work only
+for add, remove, move, resize, author-opted component rotation and cutout. Work only
 on the returned draft.
 
 `inspectBlueprint` returns explicit cubic material cells in millimetres,
@@ -279,8 +279,9 @@ const review = inspectBlueprint(pattern, turned);
 
 The component's existing grid-minimum corner remains its anchor. Odd quarter
 turns exchange occupied x/z dimensions; check authored growth in the component's
-original local axes. `BlueprintPart.size` always gives the occupied assembly-axis
-dimensions in millimetres (including after rotation). `move` and `resize`
+original local axes. `BlueprintPart.size` gives the assembly-axis envelope dimensions in
+millimetres (including after rotation); any approved cutout removes actual
+occupied cells inside that envelope. `move` and `resize`
 continue to edit these occupied coordinates; rotation is not fractional
 rotation around a centre which could leave the material lattice. The author
 can allow bounded moves separately. Rotation still rejects overlap/off-grid
@@ -324,3 +325,84 @@ surfaces only as material-cell presentation. It keeps authoritative exact
 solid picking based on the checked blueprint dimensions, not on an inferred
 solid interior of the shell. Local fixture import flags are test values,
 not live feature activation. No provider or hosted save is involved.
+
+
+### Authored mortises and notches
+
+An authored component may declare one optional rectangular void in its own
+material-local millimetre coordinates. It must fit the base component and snap
+to its material pitch. A cutout that would consume the whole base is only an
+author option if growth can leave material; actual empty or internally
+disconnected components are rejected. The draft only toggles the approved void,
+never supplies freeform coordinates. Keep the peg or insert optional until
+the mating void has been cut if their full envelopes would overlap.
+
+```ts
+// Author definition (dimensions and material rates come from the trusted pattern):
+const frame = {
+  id: "frame", kind: "oak", origin: [0, 0, 0], size: [100, 40, 100],
+  required: true, allowedYawQuarterTurns: [0, 1, 2, 3],
+  allowedCutout: { origin: [20, 0, 20], size: [60, 40, 60] },
+} as const;
+// Player's checked edit, without choosing new cutout coordinates or pricing:
+const carved = editBlueprint(pattern, draft, {
+  type: "cutout", id: "frame", enabled: true,
+});
+const geometry = projectBlueprintGeometry(pattern, carved, {
+  anchorM: [0, 0, 0], pivotMm: [0, 0, 0], firstInstanceId: 101,
+  cutoutQueries: true,
+});
+```
+
+Only occupied cells count towards ingredients. The solid remainder must be one
+face-connected component and assemblies must connect by positive face contact
+of real material (including a tenon touching the inside of a mortise). Real
+intersections still reject, even if another surface touches. A peg floating
+in a void without face contact is incomplete. The existing full-envelope
+32,768-cell budget still applies including removed cells, constraining empty
+space and mask allocations. Cutouts rotate with their authored local axes and
+remain fixed within the base dimensions when permitted growth adds material.
+
+Uncut parts and review strings remain unchanged; the active cutout flag and
+exact authored void are bound to review and the flag is retained in committed
+parts. No stock is spent while editing, disabling or cancelling the draft.
+Persist and restore with the exact pattern version, and use the existing
+review/confirmation/revision CAS before manufacturing. The shape rule is
+geometric connectivity, not a structural strength or load calculation.
+
+**Exact shaped query contract.** The projection rejects active cutouts unless
+the caller explicitly supports `cutoutQueries: true`. A shaped solid still
+has its original single stable instance ID and transform, but that transform
+maps its normalized **envelope**, not a filled box. Its immutable
+`queryOccupancy` supplies local `dimensions` [x,y,z], material `pitchMm` and
+binary `solid` in VoxelChunk's x-fast, z-next, y-slowest order:
+`x + sizeX * (z + sizeZ * y)`. Use the actual mask to build exact collision
+geometry, not the envelope. The installed proof passes that mask to
+the existing published `buildVoxelCollisionMesh` from
+`@plasius/gpu-world-generator`, normalizes the result to the local envelope
+and uses `prepareNativeGeometry` / native picking from
+`@plasius/gpu-model-renderer`. The same exact cells drive material
+presentation and actual occupied world bounds. No duplicate meshing kernel,
+terrain generation, inferred PVOX-shell solid, or new runtime dependency
+is added to crafting. A host without shaped-query integration must not opt in.
+
+Reproduce the isolated package proof after building and packing:
+
+```bash
+npm run build
+root="$PWD"
+scratch="$(mktemp -d)"
+npm pack --ignore-scripts --pack-destination "$scratch"
+cd "$scratch"
+npm init -y
+npm install --ignore-scripts "$scratch"/plasius-item-crafting-*.tgz \
+  item-crafting-baseline@npm:@plasius/item-crafting@0.6.0 \
+  @plasius/gpu-world-generator@0.2.0 @plasius/gpu-model-renderer@0.9.0
+cp "$root/demo/component-cutout-voxel-chunk.mjs" proof.mjs
+node proof.mjs
+```
+
+The proof constructs real VoxelChunk collision masks from checked occupancy,
+verifies the original solid frame hit, cutout miss, surviving frame hit,
+inserted tenon hit, rotated asymmetric void and exact material quantities.
+It does not load or infer PVOX shell collision or mutate any hosted state.

@@ -6,6 +6,7 @@ All notable changes to this project will be documented in this file.
 
 - **Added**
   - Add opt-in lattice-safe physical component quarter-turns with material-local growth, orientation-bound review and exact native solid/cell projection (#68).
+  - Add authored material-lattice mortise/notch cutouts with exact occupied geometry, real positive face contact, derived costs and native voxel-query opt-in (#70).
 
 - **Changed**
   - (placeholder)

@@ -1,4 +1,6 @@
 import { resolveItemRecipe, type ItemRecipe } from "./recipes.js";
+import { cutoutOccupancy, cutoutRemainder, orientBox, type BlueprintBoxMm, type BlueprintVoxelQueryOccupancy } from "./blueprint-occupancy.js";
+export type { BlueprintBoxMm, BlueprintVoxelQueryOccupancy } from "./blueprint-occupancy.js";
 import type { ItemCraftingAccessState } from "./index.js";
 import type { ItemDefinition, StockSnapshot } from "@plasius/game-inventory";
 
@@ -7,10 +9,12 @@ export type BlueprintQuarterTurn = 0 | 1 | 2 | 3;
 export interface BlueprintPart {
   readonly id: string;
   readonly origin: XYZ;
-  /** Exact occupied assembly-axis dimensions in millimetres. */
+  /** Assembly-axis envelope dimensions in millimetres; a cutout removes cells, not the envelope. */
   readonly size: XYZ;
   /** Absolute right-handed Y turn from the authored local material axes. */
   readonly yawQuarterTurns?: BlueprintQuarterTurn;
+  /** Active author-approved local rectangular cutout; omitted for an uncut part. */
+  readonly cutout?: true;
 }
 export interface BlueprintPattern extends Pick<
   ItemRecipe,
@@ -23,7 +27,7 @@ export interface BlueprintPattern extends Pick<
     pitchMm: number;
     voxelsPerUnit: number;
   }[];
-  readonly parts: readonly (Omit<BlueprintPart, "yawQuarterTurns"> & {
+  readonly parts: readonly (Omit<BlueprintPart, "yawQuarterTurns" | "cutout"> & {
     kind: string;
     required?: boolean;
     optional?: boolean;
@@ -31,13 +35,16 @@ export interface BlueprintPattern extends Pick<
     growth?: XYZ;
     /** Authored opt-in, strictly ascending and starts at zero. */
     allowedYawQuarterTurns?: readonly BlueprintQuarterTurn[];
+    /** One optional rectangular void, local millimetres, on this material lattice. */
+    allowedCutout?: BlueprintBoxMm;
   })[];
 }
 export type BlueprintEdit =
   | { type: "add" | "remove"; id: string }
   | { type: "move"; id: string; origin: XYZ }
   | { type: "resize"; id: string; size: XYZ }
-  | { type: "rotate"; id: string; yawQuarterTurns: BlueprintQuarterTurn };
+  | { type: "rotate"; id: string; yawQuarterTurns: BlueprintQuarterTurn }
+  | { type: "cutout"; id: string; enabled: boolean };
 function check(ok: boolean): asserts ok {
   if (!ok) throw new TypeError("Invalid voxel blueprint");
 }
@@ -91,7 +98,7 @@ function definition(p: BlueprintPattern) {
         !ids.has(part.id) &&
         materials.has(part.kind) &&
         !(part.required && part.optional) &&
-        !Object.hasOwn(part, "yawQuarterTurns"),
+        !Object.hasOwn(part, "yawQuarterTurns") && !Object.hasOwn(part, "cutout"),
     );
     ids.add(part.id);
     vector(part.origin);
@@ -104,6 +111,15 @@ function definition(p: BlueprintPattern) {
         allowed[0] === 0 && [...allowed].every((turn, index) =>
           quarterTurn(turn) && (index === 0 || turn > allowed[index - 1]!),
         ));
+    }
+    if (part.allowedCutout !== undefined) {
+      const cut = part.allowedCutout;
+      check(!!cut && typeof cut === "object" && Object.keys(cut).length === 2 &&
+        Object.hasOwn(cut, "origin") && Object.hasOwn(cut, "size"));
+      const origin=vector(cut.origin),size=vector(cut.size,1);
+      const pitch=materials.get(part.kind)!.pitchMm;
+      check(axes.every(i=>origin[i]%pitch===0&&size[i]%pitch===0&&origin[i]+size[i]<=part.size[i]) &&
+        (size.some((axis,i)=>axis<part.size[i]!) || (part.growth??zero).some((n:number)=>n>=pitch)));
     }
   }
   return materials;
@@ -146,7 +162,7 @@ export function proposeBlueprint(
   ).parts;
 }
 
-function touches(a: BlueprintPart, b: BlueprintPart) {
+function touches(a: BlueprintBoxMm, b: BlueprintBoxMm) {
   let faces = 0;
   for (const i of axes) {
     const overlap =
@@ -159,7 +175,20 @@ function touches(a: BlueprintPart, b: BlueprintPart) {
   return faces === 1;
 }
 
-/** Millimetre boxes snap to their own material lattice. No camera or render LOD input. */
+function connectedRemainder(pieces:readonly BlueprintBoxMm[]):boolean {
+  if (pieces.length === 0) return false;
+  const seen=new Set([pieces[0]!]);
+  for(const a of seen)for(const b of pieces)if(a!==b&&touches(a,b))seen.add(b);
+  return seen.size===pieces.length;
+}
+function pieceContact(a:readonly BlueprintBoxMm[],b:readonly BlueprintBoxMm[]):boolean {
+  // Do not short-circuit on contact: a later overlap must still reject.
+  let contact=false;
+  for(const left of a)for(const right of b)if(touches(left,right))contact=true;
+  return contact;
+}
+
+/** Material solids snap to their own lattice. No camera or render LOD input. */
 export function inspectBlueprint(
   pattern: BlueprintPattern,
   draft: readonly BlueprintPart[],
@@ -172,6 +201,9 @@ export function inspectBlueprint(
   }
   const parts: BlueprintPart[] = [];
   const counts = new Map<string, number>();
+  const piecesByPart=new Map<string,readonly BlueprintBoxMm[]>();
+  const cutoutOccupancies:BlueprintVoxelQueryOccupancy[]=[];
+  let envelopeCells=0;
   const voxels: { part: string; kind: string; origin: XYZ; sizeMm: number }[] =
     [];
   for (const spec of pattern.parts) {
@@ -179,12 +211,15 @@ export function inspectBlueprint(
     if (!part) continue;
     const keys = Reflect.ownKeys(part);
     const hasTurn = Object.hasOwn(part, "yawQuarterTurns");
-    check(keys.length === (hasTurn ? 4 : 3) &&
+    const hasCutout=Object.hasOwn(part,"cutout");
+    check(keys.length === 3+Number(hasTurn)+Number(hasCutout) &&
       ["id", "origin", "size"].every(key => Object.hasOwn(part, key)) &&
       keys.every(key => typeof key === "string" &&
-        ["id", "origin", "size", "yawQuarterTurns"].includes(key) &&
+        ["id", "origin", "size", "yawQuarterTurns", "cutout"].includes(key) &&
         Object.hasOwn(Object.getOwnPropertyDescriptor(part, key) ?? {}, "value")));
-    check(hasTurn || !("yawQuarterTurns" in part));
+    check((hasTurn || !("yawQuarterTurns" in part)) && (hasCutout || !("cutout" in part)));
+    const cutout=hasCutout?part.cutout:undefined;
+    check(cutout===undefined||(cutout===true&&!!spec.allowedCutout));
     const suppliedTurn = hasTurn ? part.yawQuarterTurns : undefined;
     const turn = suppliedTurn === undefined ? 0 : suppliedTurn;
     check(quarterTurn(turn) &&
@@ -202,28 +237,37 @@ export function inspectBlueprint(
           authoredSize[i] >= spec.size[i] &&
           authoredSize[i] - spec.size[i] <= (spec.growth ?? zero)[i],
       );
-    const count = (size[0] * size[1] * size[2]) / unit ** 3;
-    check(voxels.length + count <= 32768);
-    counts.set(spec.kind, (counts.get(spec.kind) ?? 0) + count);
-    // Keep legacy unrotated drafts and review strings byte-for-byte compatible.
-    parts.push(Object.freeze(turn === 0 ? { id: spec.id, origin, size } :
-      { id: spec.id, origin, size, yawQuarterTurns: turn }));
-    for (let x = 0; x < size[0]; x += unit)
-      for (let y = 0; y < size[1]; y += unit)
-        for (let z = 0; z < size[2]; z += unit) {
-          const at: XYZ = [x + origin[0], y + origin[1], z + origin[2]];
-          voxels.push(
-            Object.freeze({
-              part: spec.id,
-              kind: spec.kind,
-              origin: Object.freeze(at),
-              sizeMm: unit,
-            }),
-          );
-        }
+    const envelopeCount = (size[0] * size[1] * size[2]) / unit ** 3;
+    envelopeCells+=envelopeCount;
+    // Keep the existing full-envelope budget even when cells are removed.
+    check(envelopeCells<=32768);
+    const before=voxels.length;
+    const emit=(at:XYZ)=>voxels.push(Object.freeze({part:spec.id,kind:spec.kind,origin:Object.freeze(at),sizeMm:unit}));
+    // Canonical zero-turn/uncut part and review remain byte-for-byte compatible.
+    parts.push(Object.freeze({id:spec.id,origin,size,
+      ...(turn===0?{}:{yawQuarterTurns:turn}),...(cutout===true?{cutout:true as const}:{})}));
+    if(cutout===true){
+      const remainder=cutoutRemainder(authoredSize,spec.allowedCutout!);
+      check(connectedRemainder(remainder));
+      piecesByPart.set(spec.id,remainder.map(piece=>orientBox(piece,authoredSize,turn,origin)));
+      const occupancy=cutoutOccupancy(spec.id,authoredSize,unit,remainder);
+      cutoutOccupancies.push(occupancy);
+      const [sx,sy,sz]=occupancy.dimensions;
+      for(let y=0;y<sy;y++)for(let z=0;z<sz;z++)for(let x=0;x<sx;x++){
+        if(occupancy.solid[x+sx*(z+sz*y)]===1)
+          emit(orientBox({origin:[x*unit,y*unit,z*unit],size:[unit,unit,unit]},authoredSize,turn,origin).origin);
+      }
+    }else{
+      piecesByPart.set(spec.id,[{origin,size}]);
+      // Preserve the existing canonical voxel ordering for all legacy boxes.
+      for(let x=0;x<size[0];x+=unit)for(let y=0;y<size[1];y+=unit)for(let z=0;z<size[2];z+=unit)
+        emit([x+origin[0],y+origin[1],z+origin[2]]);
+    }
+    counts.set(spec.kind,(counts.get(spec.kind)??0)+voxels.length-before);
   }
   check(draft.length === parts.length);
-  const edges = parts.map((a) => parts.filter((b) => a !== b && touches(a, b)));
+  const edges = parts.map((a) => parts.filter((b) => a !== b &&
+    pieceContact(piecesByPart.get(a.id)!,piecesByPart.get(b.id)!)));
   const seen = new Set<BlueprintPart>(parts.slice(0, 1));
   for (const a of seen) for (const b of edges[parts.indexOf(a)]!) seen.add(b);
   const complete =
@@ -246,6 +290,8 @@ export function inspectBlueprint(
       p.origin,
       p.size,
       ...(p.yawQuarterTurns === undefined ? [] : [p.yawQuarterTurns]),
+      ...(p.cutout === true ? [["cutout",pattern.parts.find(s=>s.id===p.id)!.allowedCutout!.origin,
+        pattern.parts.find(s=>s.id===p.id)!.allowedCutout!.size]] : []),
     ]),
     ingredients,
   ]);
@@ -255,6 +301,7 @@ export function inspectBlueprint(
     ingredients: Object.freeze(ingredients),
     complete,
     review,
+    ...(cutoutOccupancies.length===0?{}:{cutoutOccupancies:Object.freeze(cutoutOccupancies)}),
   });
 }
 
@@ -279,13 +326,19 @@ export function editBlueprint(
     else if (edit.type === "rotate") {
       check(quarterTurn(edit.yawQuarterTurns));
       const part = parts[index]!;
-      const { yawQuarterTurns: previous = 0, id, origin, size } = part;
+      const { yawQuarterTurns: previous = 0, id, origin, size, cutout } = part;
       const authoredSize = localAxes(size, previous);
       const occupiedSize = localAxes(authoredSize, edit.yawQuarterTurns);
       // Rotate at the same assembly lattice minimum, not a fractional centre.
       // Inspection checks the complete resulting occupancy and authored limits.
-      parts[index] = edit.yawQuarterTurns === 0 ? { id, origin, size: occupiedSize } :
-        { id, origin, size: occupiedSize, yawQuarterTurns: edit.yawQuarterTurns };
+      parts[index] = {id,origin,size:occupiedSize,
+        ...(edit.yawQuarterTurns===0?{}:{yawQuarterTurns:edit.yawQuarterTurns}),
+        ...(cutout===true?{cutout:true as const}:{})};
+    } else if(edit.type==="cutout"){
+      check(typeof edit.enabled==="boolean"&&!!pattern.parts.find(p=>p.id===edit.id)?.allowedCutout);
+      const {cutout:previous,...part}=parts[index]!;
+      void previous;
+      parts[index]=edit.enabled?{...part,cutout:true}:part;
     } else throw new TypeError("Unknown edit");
   }
   return inspectBlueprint(pattern, parts).parts;
