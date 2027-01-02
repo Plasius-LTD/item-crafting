@@ -67,6 +67,14 @@ describe("authored material cutouts",()=>{
       const bad={...pattern,parts:pattern.parts.map(p=>p.id==="frame"?{...p,allowedCutout}:p)} as BlueprintPattern;
       expect(()=>base(bad)).toThrow();
     }
+    const growthOnly:BlueprintPattern={...pattern,parts:[{
+      ...pattern.parts[0]!,growth:[20,0,0],allowedCutout:{origin:[0,0,0],size:[100,40,100]},
+    }]};
+    expect(()=>cut(growthOnly)).toThrow(); // enabling on baseline would remove the entire part
+    const enlarged=editBlueprint(growthOnly,base(growthOnly),{type:"resize",id:"frame",size:[120,40,100]});
+    const sleeve=inspectBlueprint(growthOnly,cut(growthOnly,enlarged));
+    expect(sleeve.voxels).toHaveLength(10);
+    expect(sleeve.ingredients).toEqual([{kind:"oak",quantity:1}]);
     const disconnected:BlueprintPattern={...pattern,parts:pattern.parts.map(p=>p.id==="frame"?{...p,allowedCutout:{origin:[40,0,0],size:[20,40,100]}}:p)};
     expect(()=>cut(disconnected)).toThrow();
     expect(()=>inspectBlueprint(pattern,base().map(p=>p.id==="frame"?{...p,cutout:false}:p) as unknown as BlueprintPart[])).toThrow();
@@ -132,9 +140,11 @@ describe("authored material cutouts",()=>{
     const uncut=projectBlueprintGeometry(pattern,base(),placement);
     expect(uncut.solids[0]!.queryOccupancy).toBeUndefined();
     expect(()=>projectBlueprintGeometry(pattern,cut(),placement)).toThrow();
+    expect(()=>projectBlueprintGeometry(pattern,cut(),{...placement,cutoutQueries:false} as unknown as Parameters<typeof projectBlueprintGeometry>[2])).toThrow();
     const carved=projectBlueprintGeometry(pattern,cut(),{...placement,cutoutQueries:true});
     expect(carved.solids[0]!.instanceId).toBe(uncut.solids[0]!.instanceId);
     expect(carved.solids[0]!.queryOccupancy).toEqual(carved.plan.cutoutOccupancies![0]);
+    expect(Object.isFrozen(carved.solids[0]!.queryOccupancy!.dimensions)).toBe(true);
     expect(carved.cells).toHaveLength(32);expect(carved.cells.every(c=>c.partInstanceId===101)).toBe(true);
     const notch:BlueprintPattern={...pattern,parts:[{
       ...pattern.parts[0]!,allowedCutout:{origin:[0,0,0],size:[20,40,100]},
@@ -144,4 +154,13 @@ describe("authored material cutouts",()=>{
     expect(notched.boundsM!.max[0]).toBeCloseTo(.1,10);
     expect(notched.cells).toHaveLength(40);
   });
+});
+
+
+it("does not let a large cutout bypass the original bounded full-envelope admission",()=>{
+  const giant:BlueprintPattern={...pattern,parts:[{
+    id:"frame",kind:"oak",origin:[0,0,0],size:[1000,1000,1000],required:true,
+    allowedCutout:{origin:[0,0,0],size:[980,1000,1000]},
+  }]};
+  expect(()=>inspectBlueprint(giant,[{id:"frame",origin:[0,0,0],size:[1000,1000,1000],cutout:true}])).toThrow();
 });

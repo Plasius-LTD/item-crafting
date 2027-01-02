@@ -86,3 +86,65 @@ import/PVOX compile+validate and shell surface mesh with native batching and
 exact box picking. A PVOX shell is a surface cache only, never authoritative
 solid collision. No hosted activation, provider, save write or physical
 handset claim.
+
+
+## Author-approved local cutouts and exact occupancy queries (#70)
+
+A selected component may have one trusted authored rectangular void in local
+millimetres, snapped to its material pitch and contained within its baseline
+volume. The player toggles only that authored void, not arbitrary new geometry.
+Allow a full-baseline void declaration only when the author permits at least
+one material-cell growth; enabling a cutout with no actual remainder is invalid.
+An internally disconnected remainder is likewise invalid. Rotation transforms
+the exact remaining local solids, and the cutout remains fixed relative to
+the authored axes when growth adds material. No new material or pricing
+rules, recipe, grant, provider or save schema.
+
+Partition the full cuboid minus the approved void into at most six disjoint
+rectangular remaining solids. Connectivity within the component and between
+parts uses positive face contact of the actual remainder, and each pair of
+pieces is checked for real overlap even if another pair touches. Thus a peg
+can occupy empty mortise cells without overlap, while a peg that floats inside
+without positive face contact cannot complete an assembly. Cross-pitch parts
+use integer millimetre boxes for exact intersection/contact. The existing
+canonical material count enumerates only occupied cells and rounds by
+unchanged authored yield; preserve the 32,768-cell full-envelope budget,
+including empty cells, before allocating occupancy. Canonical uncut parts
+omit the flag and old review strings remain byte-for-byte unchanged, including
+previously supported rotations. Active cutout review includes both exact
+local origin and dimensions; changing the authored void after review cannot
+settle. The committed part retains its active cutout flag. Persist exact
+pattern version and use existing epoch, confirmation and stock CAS. No
+material refund/debit during draft editing or cancellation.
+
+For a shaped part, generate immutable binary occupancy from the disjoint
+remainder in its local material grid, using the published VoxelChunk's actual
+x + sizeX*(z + sizeZ*y) index order. A shaped projected solid retains one
+stable authored part instance and its normalized local envelope transform,
+with exact `queryOccupancy` (dimensions, pitch, mask) attached. It is not an
+envelope collider. The projection fails closed without explicit
+`cutoutQueries: true` consumer opt-in. True world bounds use actual occupied
+material cells for shaped parts. Host uses published world-generator
+`buildVoxelCollisionMesh` on this mask and existing native query geometry,
+rather than adding a second mesh compiler or relying on shell PVOX / visual
+LOD. The existing PVOX cell presentation and native part IDs remain valid.
+Host still owns physics admission, actual query setup and persistence; no site
+integration or automatic opt-in.
+
+## Evidence
+
+TDD tests began failing with no cutout operation. Validate a through-mortise
+frame of 50 original material cells reduced to 32 (authored fixture cost 3→2),
+mixed pitch peg insertion and positive inner material contact, incomplete
+floating peg and actual overlap rejection, empty/disconnected/invalid lattice
+cut, full-envelope budget, turn-local mask, occupied rather than envelope
+bounds, stable IDs, opt-in enforcement, exact old-review compatibility,
+edited-cutout stale review, stock/cancel/epoch/replay and descriptor controls.
+Installed ESM and CJS package consumer uses the exact current VoxelChunk
+collision builder and native query/batch. The frame yields 32 solids, 96
+exposed faces and 576 native vertices, uncut-centre hit changes to a genuine
+void miss, remaining frame keeps ID 101, inserted peg is ID 102, and a
+rotated asymmetric hole moves while preserving local occupancy/cost.
+Re-run the installed real procedural GLB→PVOX static shell→native surface
+rotation proof as a regression; neither proof uses inferred shell collision,
+new resource/asset access, provider calls, hosted flags or a save.

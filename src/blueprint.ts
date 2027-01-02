@@ -1,6 +1,6 @@
 import { resolveItemRecipe, type ItemRecipe } from "./recipes.js";
 import { cutoutOccupancy, cutoutRemainder, orientBox, type BlueprintBoxMm, type BlueprintVoxelQueryOccupancy } from "./blueprint-occupancy.js";
-export type { BlueprintVoxelQueryOccupancy } from "./blueprint-occupancy.js";
+export type { BlueprintBoxMm, BlueprintVoxelQueryOccupancy } from "./blueprint-occupancy.js";
 import type { ItemCraftingAccessState } from "./index.js";
 import type { ItemDefinition, StockSnapshot } from "@plasius/game-inventory";
 
@@ -9,7 +9,7 @@ export type BlueprintQuarterTurn = 0 | 1 | 2 | 3;
 export interface BlueprintPart {
   readonly id: string;
   readonly origin: XYZ;
-  /** Exact occupied assembly-axis dimensions in millimetres. */
+  /** Assembly-axis envelope dimensions in millimetres; a cutout removes cells, not the envelope. */
   readonly size: XYZ;
   /** Absolute right-handed Y turn from the authored local material axes. */
   readonly yawQuarterTurns?: BlueprintQuarterTurn;
@@ -119,7 +119,7 @@ function definition(p: BlueprintPattern) {
       const origin=vector(cut.origin),size=vector(cut.size,1);
       const pitch=materials.get(part.kind)!.pitchMm;
       check(axes.every(i=>origin[i]%pitch===0&&size[i]%pitch===0&&origin[i]+size[i]<=part.size[i]) &&
-        size.some((axis,i)=>axis<part.size[i]!));
+        (size.some((axis,i)=>axis<part.size[i]!) || (part.growth??zero).some((n:number)=>n>=pitch)));
     }
   }
   return materials;
