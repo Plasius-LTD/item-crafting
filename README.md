@@ -406,3 +406,9 @@ The proof constructs real VoxelChunk collision masks from checked occupancy,
 verifies the original solid frame hit, cutout miss, surviving frame hit,
 inserted tenon hit, rotated asymmetric void and exact material quantities.
 It does not load or infer PVOX shell collision or mutate any hosted state.
+
+### Bounded freeform workbench
+
+Hosts can opt into a versioned `FreeformBlueprintPolicy` for a finite workbench, independent of existing authored recipes. The host owns the material catalogue, output type, lattice/rates and apprenticeship admission. The player edits up to 32 reserved stable slots: single material cells, rectangular components, exact local rectangular mortises, and quarter turns via `editFreeformDraft`. Components may temporarily be disconnected or floating in the preview; only a positive-face-connected assembly with at least one actual occupied cell at its ground plane can be reviewed. This is geometric support, not a load-bearing structural guarantee.
+
+`projectFreeformBlueprint` uses the same original native projection and occupied cell/material accounting, so preview and saved model must share the actual occupancy, not a filled box over a cutout. Edit revisions, bounded 16-frame undo/redo, cancel, and canonical JSON restore are explicit. `reviewFreeformBlueprint` provides a non-spending feasibility quote for the current owner/stock revision; it does not reserve or lock inventory. Host review admission and CAS must bind the returned review and current exact draft to a single durable commit. `commitFreeformBlueprint` prepares exact next inventory and draft for that atomic write; it does not create an item, grant access, or reserve stock itself. Host placement/collision and persistent object identity remain host-owned. See ADR-0004.

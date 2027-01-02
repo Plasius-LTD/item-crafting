@@ -148,3 +148,9 @@ rotated asymmetric hole moves while preserving local occupancy/cost.
 Re-run the installed real procedural GLB→PVOX static shell→native surface
 rotation proof as a regression; neither proof uses inferred shell collision,
 new resource/asset access, provider calls, hosted flags or a save.
+
+### Additive freeform workbench
+
+A trusted game host may offer an explicit versioned finite workbench policy, not a user-defined recipe. It fixes catalogue rates, output/discipline/tier, bounds and 1–32 reserved slot IDs. A player may fill/remove individual cells or rectangular components, move/resize/turn any component and carve one local rectangular mortise. Compilation produces the existing canonical blueprint inspection/projection/recipe transition; no separate overlap, cell pricing or placement engine is introduced. Empty/disconnected drafts are permitted until review; the occupied geometry must be one positive-face-connected assembly with actual floor contact. No structural weight or stress claim is made. Local component voids remain subject to the existing connected-remainder rules and exact native occupancy opt-in.
+
+Draft cursor and 16 immutable history frames are bound to a policy fingerprint and monotonic edit revision, including undo/redo/cancel. The host persists the canonical JSON draft and exact inventory together under its existing owner/revision compare-and-set and separate operation receipt. A quote binds owner, current stock revision, draft revision and exact geometry review; it is a non-spending feasibility check, not a durable material lock or admission grant. Trusted host must associate an explicit reviewed action and current workshop/placement with its CAS; a caller-supplied review is not an authorization token. No existing authored blueprint, recipe, price, or serialized record changes.
