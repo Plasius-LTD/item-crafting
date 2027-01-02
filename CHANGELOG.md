@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Added**
-  - (placeholder)
+  - Add a pure shared native voxel geometry projection with exact metre transforms, stable authored part pick IDs and camera-framing bounds (#65).
 
 - **Changed**
   - (placeholder)

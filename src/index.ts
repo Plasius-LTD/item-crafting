@@ -2,6 +2,7 @@ import { isItemCraftingDiscipline, isWorkshopTier } from "./discipline.js";
 export { isItemCraftingDiscipline, isWorkshopTier };
 export * from "./recipes.js";
 export * from "./blueprint.js";
+export * from "./blueprint-projection.js";
 
 export interface PackageDescriptor {
   readonly packageName: string;

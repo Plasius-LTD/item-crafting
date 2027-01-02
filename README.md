@@ -205,3 +205,54 @@ Only a reviewed connected assembly of at least two components can propose
 an order. This never writes inventory. Reauthorize the subject and use
 `commitBlueprint` with fresh stock and the returned parts and order before
 the host atomically saves the receipt, object and replacement inventory.
+
+### Native blueprint projection
+
+For a visible 3D blueprint or assembled world object, call the pure
+`projectBlueprintGeometry(pattern, draft, placement)` projection.
+It calls the canonical inspection, keeps its review and ingredients intact,
+and returns exact occupied part solids and material cells. Both sets use the
+same column-major unit-box matrices in metres and the same authored part
+identity. Use the exact solids for queries, the cells for voxel surface
+presentation, and the returned world bounds for framing with your existing
+camera controls. Camera orbit, pinch/zoom and highlighting are presentation
+only: they must not alter costs or be inputs to settlement.
+
+```ts
+import { projectBlueprintGeometry } from "@plasius/item-crafting";
+
+const geometry = projectBlueprintGeometry(pattern, draft, {
+  anchorM: [1.88, 0.61, 0.05],
+  pivotMm: [200, 0, 200],
+  yawQuarterTurns: 1,
+  firstInstanceId: 10000,
+});
+// Use solid.world and solid.instanceId with an exact unit-box query mesh.
+// Use cell.world and cell.kind to submit material-tinted unit-box surfaces;
+// cell.partInstanceId identifies the corresponding exact query solid.
+```
+
+The positive right-handed Y quarter-turn rotates presentation around
+`pivotMm`, placed at `anchorM`. The host reserves a non-overlapping positive
+uint32 instance-ID range of all authored parts, including absent parts, so
+their IDs remain stable through draft edits. Empty drafts return no geometry
+and null bounds. Projection validates its bounded inputs, never authorizes a
+world location, edits stock or commits. Use the existing session, explicit
+review and host CAS before manufacturing.
+
+An isolated consumer example in
+`demo/native-blueprint-projection.mjs` uses the published native query and
+batching entry points (no Three.js, GPU device, hosted session or provider).
+To reproduce its package boundary verification:
+
+```bash
+npm run build
+root="$PWD"
+scratch="$(mktemp -d)"
+npm pack --ignore-scripts --pack-destination "$scratch"
+cd "$scratch"
+npm init -y
+npm install --ignore-scripts "$scratch"/plasius-item-crafting-*.tgz @plasius/gpu-model-renderer@0.9.0
+cp "$root/demo/native-blueprint-projection.mjs" proof.mjs
+node proof.mjs
+```

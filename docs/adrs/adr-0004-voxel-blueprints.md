@@ -27,3 +27,21 @@ stock revision, focus generation and tier. Changing modes or editing
 invalidates review. A late command cannot confirm another draft. Inputs
 carry no additional capabilities. Confirm returns only a proposed order.
 The host retains persistence and access checks described above.
+
+## Shared projection for in-world interaction (#65)
+
+Preview and world placement must use the same canonical solids, stable component
+identifiers and metre conversion, rather than each host rebuilding matrices
+from the draft. Expose a pure projection of an inspected pattern and draft.
+The host supplies a bounded world anchor, local pivot in millimetres and
+optional integer quarter-turn about world Y. Exact part cuboids are the
+intersection/query representation; material cells use the same basis and
+scale for display. Return exact world bounds for camera framing. Component
+instance IDs follow authored pattern order (not the selected draft order),
+with an explicit caller-provided range so removing a part does not change
+another part's pick ID. Render insets or camera actions cannot affect the
+canonical occupied geometry, material counts, review or settlement.
+
+Projection is not a command, permission, world-placement validator or
+inventory mutation. Hosts own camera gestures, material tint, unit box mesh,
+physics collision admission, durable placement and commit authorization.
