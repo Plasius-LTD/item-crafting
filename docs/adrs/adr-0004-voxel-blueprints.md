@@ -45,3 +45,44 @@ canonical occupied geometry, material counts, review or settlement.
 Projection is not a command, permission, world-placement validator or
 inventory mutation. Hosts own camera gestures, material tint, unit box mesh,
 physics collision admission, durable placement and commit authorization.
+
+
+## Authored component quarter-turns (#68)
+
+A view turn must never masquerade as a physical assembly edit. Add an optional
+strictly ordered author-declared set of absolute Y quarter turns for each
+component, starting at zero. Default is zero; authored components define their
+baseline material-local dimensions with no yaw. A checked draft may carry
+`yawQuarterTurns` on a rotated part; canonical zero omits the property to
+preserve existing JSON, review and legacy manufactured objects. The occupied
+assembly-axis size remains the existing `size` field; check growth in the
+authored local axes by swapping odd-turn width/depth before comparison.
+Travel remains in the assembly axes. Rotate about the existing lattice-minimum
+anchor, swapping occupied x/z dimensions on parity changes; use separately
+approved moves for any desired repositioning. The author chooses allowed
+orientations, extents and rates; no new balance rules or permissions are
+introduced.
+
+Re-inspect the entire assembly after each edit. Bounds, positive face contact,
+intersection rejection, material pitch, explicit voxel count and ingredient
+cost are derived from final occupied geometry. No fractional transform alters
+volume or creates material. The reviewed representation binds nonzero yaw,
+including square components with unchanged extent, so review and explicit
+confirmation cannot authorize an older orientation. Old epoch, cancellation,
+shortage, incomplete assembly and duplicate settlement continue to fail closed.
+A host using new authored orientations must retain that field on the committed
+object and restore it with the exact pattern. No change to external save
+schemas or existing hosted patterns is part of this package.
+
+The native projection composes part yaw with whole-placement yaw; local axes
+and a signed corner offset fill the exact canonical occupied part and cell
+bounds. The exact solid query and actual material-cell render use the same
+basis, retaining immutable part IDs through rotation. Tests cover all four
+part and placement turns, asymmetric growth and orientation-dependent
+overlap/disconnection, material conservation, zero-turn roundtrip, legacy
+review compatibility, malformed/undeclared turns, explicit review/epoch and
+stock fences. Installed consumer uses a procedural GLB, actual released static
+import/PVOX compile+validate and shell surface mesh with native batching and
+exact box picking. A PVOX shell is a surface cache only, never authoritative
+solid collision. No hosted activation, provider, save write or physical
+handset claim.

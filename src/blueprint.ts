@@ -3,10 +3,14 @@ import type { ItemCraftingAccessState } from "./index.js";
 import type { ItemDefinition, StockSnapshot } from "@plasius/game-inventory";
 
 type XYZ = readonly [number, number, number];
+export type BlueprintQuarterTurn = 0 | 1 | 2 | 3;
 export interface BlueprintPart {
   readonly id: string;
   readonly origin: XYZ;
+  /** Exact occupied assembly-axis dimensions in millimetres. */
   readonly size: XYZ;
+  /** Absolute right-handed Y turn from the authored local material axes. */
+  readonly yawQuarterTurns?: BlueprintQuarterTurn;
 }
 export interface BlueprintPattern extends Pick<
   ItemRecipe,
@@ -19,18 +23,21 @@ export interface BlueprintPattern extends Pick<
     pitchMm: number;
     voxelsPerUnit: number;
   }[];
-  readonly parts: readonly (BlueprintPart & {
+  readonly parts: readonly (Omit<BlueprintPart, "yawQuarterTurns"> & {
     kind: string;
     required?: boolean;
     optional?: boolean;
     travel?: XYZ;
     growth?: XYZ;
+    /** Authored opt-in, strictly ascending and starts at zero. */
+    allowedYawQuarterTurns?: readonly BlueprintQuarterTurn[];
   })[];
 }
 export type BlueprintEdit =
   | { type: "add" | "remove"; id: string }
   | { type: "move"; id: string; origin: XYZ }
-  | { type: "resize"; id: string; size: XYZ };
+  | { type: "resize"; id: string; size: XYZ }
+  | { type: "rotate"; id: string; yawQuarterTurns: BlueprintQuarterTurn };
 function check(ok: boolean): asserts ok {
   if (!ok) throw new TypeError("Invalid voxel blueprint");
 }
@@ -48,6 +55,12 @@ function vector(x: XYZ, min = 0): XYZ {
 }
 const zero: XYZ = [0, 0, 0];
 const axes = [0, 1, 2] as const;
+const quarterTurn = (value: unknown): value is BlueprintQuarterTurn =>
+  value === 0 || value === 1 || value === 2 || value === 3;
+/** Odd horizontal quarter turns exchange the occupied x/z extents. */
+function localAxes(size: XYZ, turn: BlueprintQuarterTurn): XYZ {
+  return turn % 2 === 0 ? size : [size[2], size[1], size[0]];
+}
 function definition(p: BlueprintPattern) {
   check(
     id(p.id) &&
@@ -77,13 +90,21 @@ function definition(p: BlueprintPattern) {
       id(part.id) &&
         !ids.has(part.id) &&
         materials.has(part.kind) &&
-        !(part.required && part.optional),
+        !(part.required && part.optional) &&
+        !Object.hasOwn(part, "yawQuarterTurns"),
     );
     ids.add(part.id);
     vector(part.origin);
     vector(part.size, 1);
     vector(part.travel ?? zero);
     vector(part.growth ?? zero);
+    const allowed = part.allowedYawQuarterTurns;
+    if (allowed !== undefined) {
+      check(Array.isArray(allowed) && allowed.length >= 1 && allowed.length <= 4 &&
+        allowed[0] === 0 && [...allowed].every((turn, index) =>
+          quarterTurn(turn) && (index === 0 || turn > allowed[index - 1]!),
+        ));
+    }
   }
   return materials;
 }
@@ -145,6 +166,10 @@ export function inspectBlueprint(
 ) {
   const materials = definition(pattern);
   check(Array.isArray(draft) && draft.length <= pattern.parts.length);
+  for (const part of draft) {
+    check(!!part && typeof part === "object" && !Array.isArray(part) &&
+      Object.hasOwn(Object.getOwnPropertyDescriptor(part, "id") ?? {}, "value"));
+  }
   const parts: BlueprintPart[] = [];
   const counts = new Map<string, number>();
   const voxels: { part: string; kind: string; origin: XYZ; sizeMm: number }[] =
@@ -152,9 +177,21 @@ export function inspectBlueprint(
   for (const spec of pattern.parts) {
     const part: BlueprintPart | undefined = draft.find((d) => d.id === spec.id);
     if (!part) continue;
-    check(Object.keys(part).length === 3);
+    const keys = Reflect.ownKeys(part);
+    const hasTurn = Object.hasOwn(part, "yawQuarterTurns");
+    check(keys.length === (hasTurn ? 4 : 3) &&
+      ["id", "origin", "size"].every(key => Object.hasOwn(part, key)) &&
+      keys.every(key => typeof key === "string" &&
+        ["id", "origin", "size", "yawQuarterTurns"].includes(key) &&
+        Object.hasOwn(Object.getOwnPropertyDescriptor(part, key) ?? {}, "value")));
+    check(hasTurn || !("yawQuarterTurns" in part));
+    const suppliedTurn = hasTurn ? part.yawQuarterTurns : undefined;
+    const turn = suppliedTurn === undefined ? 0 : suppliedTurn;
+    check(quarterTurn(turn) &&
+      (spec.allowedYawQuarterTurns ? spec.allowedYawQuarterTurns.includes(turn) : turn === 0));
     const origin = vector(part.origin),
       size = vector(part.size, 1),
+      authoredSize = localAxes(size, turn),
       unit = materials.get(spec.kind)!.pitchMm;
     for (const i of axes)
       check(
@@ -162,13 +199,15 @@ export function inspectBlueprint(
           size[i] % unit === 0 &&
           origin[i] + size[i] <= 4096 &&
           Math.abs(origin[i] - spec.origin[i]) <= (spec.travel ?? zero)[i] &&
-          size[i] >= spec.size[i] &&
-          size[i] - spec.size[i] <= (spec.growth ?? zero)[i],
+          authoredSize[i] >= spec.size[i] &&
+          authoredSize[i] - spec.size[i] <= (spec.growth ?? zero)[i],
       );
     const count = (size[0] * size[1] * size[2]) / unit ** 3;
     check(voxels.length + count <= 32768);
     counts.set(spec.kind, (counts.get(spec.kind) ?? 0) + count);
-    parts.push(Object.freeze({ id: spec.id, origin, size }));
+    // Keep legacy unrotated drafts and review strings byte-for-byte compatible.
+    parts.push(Object.freeze(turn === 0 ? { id: spec.id, origin, size } :
+      { id: spec.id, origin, size, yawQuarterTurns: turn }));
     for (let x = 0; x < size[0]; x += unit)
       for (let y = 0; y < size[1]; y += unit)
         for (let z = 0; z < size[2]; z += unit) {
@@ -206,6 +245,7 @@ export function inspectBlueprint(
       pattern.parts.find((s) => s.id === p.id)!.kind,
       p.origin,
       p.size,
+      ...(p.yawQuarterTurns === undefined ? [] : [p.yawQuarterTurns]),
     ]),
     ingredients,
   ]);
@@ -236,7 +276,17 @@ export function editBlueprint(
       parts[index] = { ...parts[index]!, origin: edit.origin };
     else if (edit.type === "resize")
       parts[index] = { ...parts[index]!, size: edit.size };
-    else throw new TypeError("Unknown edit");
+    else if (edit.type === "rotate") {
+      check(quarterTurn(edit.yawQuarterTurns));
+      const part = parts[index]!;
+      const { yawQuarterTurns: previous = 0, id, origin, size } = part;
+      const authoredSize = localAxes(size, previous);
+      const occupiedSize = localAxes(authoredSize, edit.yawQuarterTurns);
+      // Rotate at the same assembly lattice minimum, not a fractional centre.
+      // Inspection checks the complete resulting occupancy and authored limits.
+      parts[index] = edit.yawQuarterTurns === 0 ? { id, origin, size: occupiedSize } :
+        { id, origin, size: occupiedSize, yawQuarterTurns: edit.yawQuarterTurns };
+    } else throw new TypeError("Unknown edit");
   }
   return inspectBlueprint(pattern, parts).parts;
 }
