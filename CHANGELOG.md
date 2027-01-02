@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Added**
-  - (placeholder)
+  - Add opt-in lattice-safe physical component quarter-turns with material-local growth, orientation-bound review and exact native solid/cell projection (#68).
 
 - **Changed**
   - (placeholder)

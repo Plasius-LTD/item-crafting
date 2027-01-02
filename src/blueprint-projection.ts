@@ -1,4 +1,4 @@
-import { inspectBlueprint, type BlueprintPart, type BlueprintPattern } from "./blueprint.js";
+import { inspectBlueprint, type BlueprintPart, type BlueprintPattern, type BlueprintQuarterTurn } from "./blueprint.js";
 
 type XYZ = readonly [number, number, number];
 /** Column-major affine unit-box transform in metres. */
@@ -84,18 +84,25 @@ export function projectBlueprintGeometry(
   if (!validPlacement(placement, pattern.parts.length)) {
     throw new TypeError("Invalid blueprint placement");
   }
-  const [cos, sin] = rotations[placement.yawQuarterTurns ?? 0];
+  const placementTurn = placement.yawQuarterTurns ?? 0;
+  const [cos, sin] = rotations[placementTurn];
   const [ax, ay, az] = placement.anchorM;
   const [px, py, pz] = placement.pivotMm;
 
-  function world([x, y, z]: XYZ, [w, h, d]: XYZ): BlueprintWorldMatrix {
-    // Right-handed Y rotation of each local axis, with no view or LOD scale.
-    const dx = (x - px) / 1000;
-    const dz = (z - pz) / 1000;
+  function world([x, y, z]: XYZ, [w, h, d]: XYZ, turn: BlueprintQuarterTurn = 0): BlueprintWorldMatrix {
+    // Rotate each unit-box basis from its authored local dimensions. Offset its
+    // corner so the signed axes exactly fill the occupied assembly bounds.
+    const localW = turn % 2 === 0 ? w : d;
+    const localD = turn % 2 === 0 ? d : w;
+    const ox = turn === 2 ? localW : turn === 3 ? localD : 0;
+    const oz = turn === 1 ? localW : turn === 2 ? localD : 0;
+    const [partCos, partSin] = rotations[(placementTurn + turn) % 4]!;
+    const dx = (x + ox - px) / 1000;
+    const dz = (z + oz - pz) / 1000;
     return Object.freeze([
-      zero(cos * w / 1000), 0, zero(-sin * w / 1000), 0,
+      zero(partCos * localW / 1000), 0, zero(-partSin * localW / 1000), 0,
       0, h / 1000, 0, 0,
-      zero(sin * d / 1000), 0, zero(cos * d / 1000), 0,
+      zero(partSin * localD / 1000), 0, zero(partCos * localD / 1000), 0,
       ax + cos * dx + sin * dz, ay + (y - py) / 1000, az - sin * dx + cos * dz, 1,
     ]);
   }
@@ -109,15 +116,16 @@ export function projectBlueprintGeometry(
       partId: part.id,
       kind: source.kind,
       instanceId: source.instanceId,
-      world: world(part.origin, part.size),
+      world: world(part.origin, part.size, part.yawQuarterTurns),
     });
   });
+  const orientations = new Map(plan.parts.map(part => [part.id, part.yawQuarterTurns] as const));
   const cells: BlueprintProjectedCell[] = plan.voxels.map(cell => Object.freeze({
     partId: cell.part,
     kind: cell.kind,
     partInstanceId: authored.get(cell.part)!.instanceId,
     sizeMm: cell.sizeMm,
-    world: world(cell.origin, [cell.sizeMm, cell.sizeMm, cell.sizeMm]),
+    world: world(cell.origin, [cell.sizeMm, cell.sizeMm, cell.sizeMm], orientations.get(cell.part)),
   }));
 
   let boundsM: BlueprintGeometryProjection["boundsM"] = null;

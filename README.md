@@ -178,7 +178,8 @@ description such as “make me a wooden stool” selects an authored noun phrase
 with `proposeBlueprint`. A mismatch or ambiguity returns null. The host may
 supply checked transcript text. No model, recording or permission is needed.
 Use `describeBlueprintEdit` for exact authored edit phrases or `editBlueprint`
-for add, remove, move and resize. Work only on the returned draft.
+for add, remove, move, resize and author-opted component rotation. Work only
+on the returned draft.
 
 `inspectBlueprint` returns explicit cubic material cells in millimetres,
 component IDs, ingredient stack quantities, assembly completeness and the
@@ -256,3 +257,70 @@ npm install --ignore-scripts "$scratch"/plasius-item-crafting-*.tgz @plasius/gpu
 cp "$root/demo/native-blueprint-projection.mjs" proof.mjs
 node proof.mjs
 ```
+
+
+### Rotate a physical component, not the camera
+
+A trusted pattern author may opt an individual component into horizontal
+quarter turns using `allowedYawQuarterTurns: [0, 1, 2, 3]` (strictly ascending,
+starting at zero). Without that declaration the component can only use
+its original orientation. This enables a real part edit independent of orbit,
+pinch or whole-object presentation yaw.
+
+```ts
+// After authoring a component which permits this turn:
+const turned = editBlueprint(pattern, draft, {
+  type: "rotate",
+  id: "leg1",
+  yawQuarterTurns: 1, // absolute positive right-handed Y quarter turn
+});
+const review = inspectBlueprint(pattern, turned);
+```
+
+The component's existing grid-minimum corner remains its anchor. Odd quarter
+turns exchange occupied x/z dimensions; check authored growth in the component's
+original local axes. `BlueprintPart.size` always gives the occupied assembly-axis
+dimensions in millimetres (including after rotation). `move` and `resize`
+continue to edit these occupied coordinates; rotation is not fractional
+rotation around a centre which could leave the material lattice. The author
+can allow bounded moves separately. Rotation still rejects overlap/off-grid
+or unsupported extents, recalculates positive face connectivity and exact
+material cells, and never creates/debits stock. A disconnected proposal is
+incomplete and cannot settle. Component yaw is review-bound even if square
+geometry has unchanged extents. Rotation to zero restores the original
+three-field part representation; existing unrotated patterns and their
+review strings are unchanged. The host must retain the orientation field
+and pattern version when persisting newly rotated objects.
+
+Native geometry projection composes the component's authored basis with the
+existing placement yaw and keeps exact cuboid query solids and material cell
+transforms within the same occupied bounds. Authored part IDs and instance
+ranges remain unchanged through rotation. No edit adds a new material rate,
+recipe, workshop tier or permission. The same session epoch, explicit review
+and inventory CAS determine whether manufacturing can settle.
+
+The optional installed proof `demo/component-rotation-pvox.mjs` exercises
+the currently published GLB importer, PVOX static compiler and validator,
+native surface renderer and native query scene:
+
+```bash
+npm run build
+root="$PWD"
+scratch="$(mktemp -d)"
+npm pack --ignore-scripts --pack-destination "$scratch"
+cd "$scratch"
+npm init -y
+npm install --ignore-scripts "$scratch"/plasius-item-crafting-*.tgz \
+  item-crafting-baseline@npm:@plasius/item-crafting@0.6.0 \
+  @plasius/gpu-model-gltf@0.6.2 @plasius/gpu-model-voxel@0.2.0 \
+  @plasius/gpu-model-renderer@0.9.0
+cp "$root/demo/component-rotation-pvox.mjs" proof.mjs
+node proof.mjs
+```
+
+The proof generates an original procedural cube GLB locally, uses the
+public static import and PVOX validator, and batches decoded PVOX shell
+surfaces only as material-cell presentation. It keeps authoritative exact
+solid picking based on the checked blueprint dimensions, not on an inferred
+solid interior of the shell. Local fixture import flags are test values,
+not live feature activation. No provider or hosted save is involved.
