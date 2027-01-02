@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Added**
+  - (placeholder)
+
+- **Changed**
+  - (placeholder)
+
+- **Fixed**
+  - (placeholder)
+
+- **Security**
+  - (placeholder)
+
+## [0.6.0] - 2027-01-02
+
+- **Added**
   - Add a pure shared native voxel geometry projection with exact metre transforms, stable authored part pick IDs and camera-framing bounds (#65).
 
 - **Changed**
@@ -309,3 +323,4 @@ All notable changes to this project will be documented in this file.
 [0.3.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.3.0
 [0.4.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.4.0
 [0.5.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.5.0
+[0.6.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.6.0
