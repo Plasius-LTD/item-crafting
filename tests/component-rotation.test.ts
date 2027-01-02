@@ -163,3 +163,23 @@ it("supports each authored part turn with negative native matrix axes, exact occ
   const identityAccessor={...leg(original),get id():string{throw Error("must not evaluate identity accessor");}};
   expect(()=>inspectBlueprint(pattern,original.map(p=>p.id==="leg0"?identityAccessor:p))).toThrow("Invalid voxel blueprint");
 });
+
+
+it("rejects absent and inconsistent own-data descriptors before reading an admission draft",()=>{
+  const original=initial();
+  const {id,...withoutId}=leg(original);
+  expect(()=>inspectBlueprint(pattern,original.map(p=>p.id===id?withoutId as unknown as BlueprintPart:p)))
+    .toThrow("Invalid voxel blueprint");
+  // The snapshot must not accept a claimed own key whose descriptor
+  // disappears during admission (e.g. a volatile proxy rather than data).
+  let originChecks=0;
+  const volatile=new Proxy({...leg(original),yawQuarterTurns:1 as const},{
+    getOwnPropertyDescriptor(target,key){
+      if(key==="origin"&&++originChecks===2)return undefined;
+      return Reflect.getOwnPropertyDescriptor(target,key);
+    },
+  });
+  expect(()=>inspectBlueprint(pattern,original.map(p=>p.id===id?volatile:p)))
+    .toThrow("Invalid voxel blueprint");
+  expect(originChecks).toBe(2);
+});
