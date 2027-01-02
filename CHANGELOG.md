@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Added**
+  - (placeholder)
+
+- **Changed**
+  - (placeholder)
+
+- **Fixed**
+  - (placeholder)
+
+- **Security**
+  - (placeholder)
+
+## [0.7.0] - 2027-01-02
+
+- **Added**
   - Add opt-in lattice-safe physical component quarter-turns with material-local growth, orientation-bound review and exact native solid/cell projection (#68).
   - Add authored material-lattice mortise/notch cutouts with exact occupied geometry, real positive face contact, derived costs and native voxel-query opt-in (#70).
 
@@ -325,3 +339,4 @@ All notable changes to this project will be documented in this file.
 [0.4.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.4.0
 [0.5.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.5.0
 [0.6.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.6.0
+[0.7.0]: https://github.com/Plasius-LTD/item-crafting/releases/tag/v0.7.0
