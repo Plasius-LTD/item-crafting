@@ -356,3 +356,4 @@ export function createItemCraftingHandoffContract(
   });
 }
 export { createCrafterSession } from "./crafter.js";
+export * from "./freeform-blueprint.js";

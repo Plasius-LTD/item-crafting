@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## Unreleased
 
 - **Added**
-  - (placeholder)
+  - Add an opt-in bounded freeform voxel workbench with stable component slots, exact native occupancy, revision-bound history and inventory review.
 
 - **Changed**
   - (placeholder)
